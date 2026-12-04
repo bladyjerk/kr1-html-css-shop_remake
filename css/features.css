@@ -14,7 +14,8 @@
 
 /* Без JS элементы остаются видимыми (класс .js ставится в <head>) */
 .js [data-reveal]:not(.is-visible) { opacity: 0; }
-.js [data-reveal].is-visible { animation: reveal 0.85s cubic-bezier(0.22, 0.8, 0.3, 1) calc(var(--i, 0) * 90ms) backwards; }
+.js [data-reveal].is-revealed { animation: none; }
+.js [data-reveal].is-visible:not(.is-revealed) { animation: reveal 0.85s cubic-bezier(0.22, 0.8, 0.3, 1) calc(var(--i, 0) * 90ms) backwards; }
 
 /* 2. Карточки: наведение -------------------------------------------------- */
 /* Общий механизм: JS пишет координаты курсора в --mx / --my */

@@ -139,19 +139,20 @@
   }
 
   function initRecent() {
-    const current = document.body.dataset.page === 'product' ? $('[data-product-id]') : null;
-    if (!current) return;
-
-    const id = current.dataset.productId;
-    const stored = readJSON(KEY_RECENT, []);
-    const history = Array.isArray(stored) ? stored : [];
-    const updated = [id, ...history.filter((item) => item !== id)].slice(0, RECENT_LIMIT);
-    writeJSON(KEY_RECENT, updated);
-
     const section = $('[data-recent]');
     const list = $('[data-recent-list]');
+    if (!section || !list) return;
+
+    // История пишется только на страницах товаров; на главной и в каталоге блок её показывает
+    const current = document.body.dataset.page === 'product' ? $('[data-product-id]') : null;
+    const id = current ? current.dataset.productId : null;
+    const stored = readJSON(KEY_RECENT, []);
+    const history = Array.isArray(stored) ? stored : [];
+
+    if (id) writeJSON(KEY_RECENT, [id, ...history.filter((item) => item !== id)].slice(0, RECENT_LIMIT));
+
     const others = history.filter((item) => item !== id && byId[item]).slice(0, 3);
-    if (!section || !list || others.length === 0) return;
+    if (others.length === 0) return;
 
     list.replaceChildren(...others.map((item) => createMiniCard(byId[item])));
     section.hidden = false;

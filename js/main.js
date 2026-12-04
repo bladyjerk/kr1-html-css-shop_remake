@@ -63,6 +63,11 @@
       counters.set(el.parentElement, n + 1);
     });
 
+    // После показа анимацию отключаем, чтобы она не повторялась (при фильтрации, перестановке и т. п.)
+    document.addEventListener('animationend', (e) => {
+      if (e.animationName === 'reveal' && e.target.matches('[data-reveal]')) e.target.classList.add('is-revealed');
+    });
+
     const observer = new IntersectionObserver((entries) => {
       entries.forEach((entry) => {
         if (!entry.isIntersecting) return;
@@ -201,7 +206,13 @@
       });
 
       cards.forEach((card) => { card.hidden = !visible.includes(card); });
-      visible.sort((a, b) => (a.dataset.price - b.dataset.price) * dir).forEach((card) => grid.append(card));
+      visible.sort((a, b) => (a.dataset.price - b.dataset.price) * dir);
+
+      // Переставляем карточки только если порядок реально изменился:
+      // перемещение элемента в DOM перезапускает его CSS-анимацию
+      const desired = [...visible, ...cards.filter((card) => !visible.includes(card))];
+      const sameOrder = desired.every((card, i) => grid.children[i] === card);
+      if (!sameOrder) desired.forEach((card) => grid.append(card));
       count.textContent = `${visible.length} ${plural(visible.length)}`;
       empty.hidden = visible.length > 0;
     };
