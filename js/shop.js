@@ -8,11 +8,19 @@
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
-  const KEY = { cart: 'trv.cart', orders: 'trv.orders', user: 'trv.user', payment: 'trv.payment' };
-  const DEPOSIT_RATE = 0.25;
+  const KEY = { cart: 'trv.cart', orders: 'trv.orders', user: 'trv.user', payment: 'trv.payment', promo: 'trv.promo' };
+  const DEPOSIT_RATE = window.TRV.DEPOSIT_RATE;
   const STEP_MS = 120000; // демо: статус заказа меняется раз в 2 минуты
   const STEPS = ['Заказ принят', 'Ручная роспись', 'Отправлен', 'Доставлен'];
-  const money = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 0 });
+  const { formatPrice, calculateDiscount } = window.TRV; // функции из js/utils.js
+  const money = { format: formatPrice };
+
+  /* Промокоды: объект-словарь { код: { процент скидки, минимальная сумма заказа } } */
+  const PROMO_CODES = {
+    RELIC10: { percent: 10, minTotal: 0 },
+    ELDEN5: { percent: 5, minTotal: 0 },
+    VAULT15: { percent: 15, minTotal: 150000 },
+  };
 
   const read = (key, fallback) => {
     try { const value = localStorage.getItem(key); return value ? JSON.parse(value) : fallback; } catch { return fallback; }
@@ -24,10 +32,15 @@
   let payment = read(KEY.payment, 'full');
   let orders = read(KEY.orders, []);
   let user = read(KEY.user, null);
+  let promo = read(KEY.promo, null);
 
   const totals = () => {
-    const total = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
-    return { total, due: payment === 'deposit' ? Math.round(total * DEPOSIT_RATE) : total };
+    const subtotal = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+    const rule = promo ? PROMO_CODES[promo] : undefined;
+    const promoActive = Boolean(rule) && subtotal > 0 && subtotal >= rule.minTotal;
+    const { saved, final } = promoActive ? calculateDiscount(subtotal, rule.percent) : { saved: 0, final: subtotal };
+    const due = payment === 'deposit' ? Math.round(final * DEPOSIT_RATE) : final;
+    return { subtotal, saved, total: final, due, promoActive };
   };
 
   /* Корзина --------------------------------------------------------------- */
@@ -72,9 +85,17 @@
       </li>`).join('');
 
     list.querySelectorAll('img').forEach((img) => img.addEventListener('error', () => img.classList.add('is-broken')));
-    const { total, due } = totals();
-    $('[data-cart-total]', dialog).textContent = money.format(total);
+    const { subtotal, saved, due, promoActive } = totals();
+    $('[data-cart-total]', dialog).textContent = money.format(subtotal);
     $('[data-cart-due]', dialog).textContent = money.format(due);
+
+    const promoLine = $('[data-promo-line]', dialog);
+    promoLine.hidden = !promoActive;
+    $('[data-promo-code]', dialog).textContent = promo || '';
+    $('[data-promo-saved]', dialog).textContent = `−${money.format(saved)}`;
+    if (promo && !promoActive) {
+      $('[data-promo-message]', dialog).textContent = `Промокод ${promo} не действует: сумма заказа меньше ${money.format(PROMO_CODES[promo].minTotal)}.`;
+    }
   }
 
   function persistCart() {
@@ -112,12 +133,46 @@
     if (dec) setQty(dec.dataset.cartDec, (cart.find((i) => i.id === dec.dataset.cartDec)?.qty || 0) - 1);
     if (remove) setQty(remove.dataset.cartRemove, 0);
 
+    if (e.target.closest('[data-promo-remove]')) {
+      promo = null;
+      write(KEY.promo, promo);
+      $('[data-promo-message]', dialog).textContent = '';
+      persistCart();
+      return;
+    }
+
     const pay = e.target.closest('[data-payment]');
     if (pay) {
       payment = pay.dataset.payment;
       write(KEY.payment, payment);
       renderCart();
       if (document.body.dataset.page === 'cabinet') renderCheckout();
+    }
+  });
+
+  document.addEventListener('submit', (e) => {
+    const form = e.target.closest('[data-promo-form]');
+    if (!form) return;
+    e.preventDefault();
+
+    const code = form.elements.code.value.trim().toUpperCase();
+    const rule = PROMO_CODES[code];
+    const message = $('[data-promo-message]', dialog);
+    const { subtotal } = totals();
+
+    if (!code) {
+      message.textContent = 'Введите промокод.';
+    } else if (!rule) {
+      message.textContent = 'Такого промокода нет.';
+    } else if (subtotal < rule.minTotal) {
+      message.textContent = `Промокод ${code} действует для заказа от ${money.format(rule.minTotal)}.`;
+    } else {
+      promo = code;
+      write(KEY.promo, promo);
+      form.reset();
+      message.textContent = `Промокод применён: скидка ${rule.percent}%.`;
+      console.log(`Промокод ${code}: скидка ${rule.percent}% от ${money.format(subtotal)} = −${money.format(calculateDiscount(subtotal, rule.percent).saved)}`);
+      persistCart();
     }
   });
 
@@ -158,10 +213,11 @@
     $('[data-checkout-form]', section).hidden = !filled;
     $('[data-checkout-empty]', section).hidden = filled;
     if (!filled) return;
-    const { total, due } = totals();
+    const { subtotal, saved, due, promoActive } = totals();
     $('[data-checkout-summary]', section).innerHTML = `
       ${cart.map((i) => `<p class="cabinet__summary-line"><span>${esc(i.name)} × ${i.qty}</span><span>${money.format(i.price * i.qty)}</span></p>`).join('')}
-      <p class="cabinet__summary-line"><span>Итого</span><span>${money.format(total)}</span></p>
+      <p class="cabinet__summary-line"><span>Итого</span><span>${money.format(subtotal)}</span></p>
+      ${promoActive ? `<p class="cabinet__summary-line"><span>Промокод ${esc(promo)}</span><span>−${money.format(saved)}</span></p>` : ''}
       <p class="cabinet__summary-line cabinet__summary-line--due"><span>К оплате сейчас${payment === 'deposit' ? ' (депозит 25%)' : ''}</span><span>${money.format(due)}</span></p>`;
   }
 
@@ -213,18 +269,20 @@
       });
       if (!valid || !cart.length) return;
 
-      const { total, due } = totals();
+      const { total, due, promoActive } = totals();
       const order = {
         id: `TRV-${Math.floor(100000 + Math.random() * 900000)}`,
         createdAt: Date.now(),
         items: cart.map(({ name, qty }) => ({ name, qty })),
-        total, due, payment,
+        total, due, payment, promo: promoActive ? promo : null,
         customer: Object.fromEntries(new FormData(form).entries()),
       };
       orders = [order, ...orders];
       write(KEY.orders, orders);
       if (!user) { user = form.elements.email.value.trim().toLowerCase(); write(KEY.user, user); }
       cart = [];
+      promo = null;
+      write(KEY.promo, promo);
       form.reset();
       persistCart();
       renderUser();

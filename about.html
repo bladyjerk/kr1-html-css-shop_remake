@@ -23,14 +23,17 @@
       document.documentElement.dataset.theme = t;
     })();
   </script>
+  <script src="js/products.js" defer></script>
+  <script src="js/utils.js" defer></script>
   <script src="js/main.js" defer></script>
   <script src="js/shop.js" defer></script>
+  <script src="js/features.js" defer></script>
 </head>
 <body class="page" data-page="about">
   <header class="site-header">
     <div class="site-header__inner container">
-      <a class="logo" href="index.html">
-        <span class="logo__mark" aria-hidden="true"><span class="logo__letters">TR</span></span>
+      <a class="logo" href="index.html" aria-label="Tarnished Relics — на главную">
+        <span class="logo__mark"><span class="logo__letters">TR</span></span>
         <span class="logo__text">Tarnished Relics</span>
       </a>
       <nav class="site-nav" id="site-nav" aria-label="Основная навигация">
@@ -43,9 +46,13 @@
         </ul>
       </nav>
       <div class="site-header__actions">
-        <button class="theme-toggle" type="button" data-theme-toggle aria-label="Сменить тему оформления" aria-pressed="false">
+        <button class="theme-toggle" type="button" data-theme-toggle aria-label="Тёмная тема" aria-pressed="false">
           <span class="theme-toggle__frame"><span class="theme-toggle__icons"><svg class="theme-toggle__icon theme-toggle__icon--sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.6"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M5.3 18.7L7 17M17 7l1.7-1.7"/></svg><svg class="theme-toggle__icon theme-toggle__icon--moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 14.6A8 8 0 019.4 4.5a8 8 0 1010.1 10.1z"/><path d="M17 3.5v2.6M15.7 4.8h2.6"/></svg></span></span>
         </button>
+        <a class="icon-btn" href="catalog.html?fav=1" aria-label="Избранное">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0112 7.6a4.3 4.3 0 017.5 2.7c0 5.6-7.5 10.2-7.5 10.2z"/></svg>
+          <span class="icon-btn__badge" data-fav-count hidden>0</span>
+        </a>
         <button class="icon-btn" type="button" data-cart-open aria-label="Корзина">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7h12l1 13H5L6 7z"/><path d="M9 7a3 3 0 016 0"/></svg>
           <span class="icon-btn__badge" data-cart-count hidden>0</span>
@@ -72,7 +79,7 @@
       </header>
     </div>
 
-    <section class="section section--tight" aria-label="Магазин в цифрах">
+    <section class="section section--tight">
       <div class="container">
         <div class="stats-grid grid grid--4">
           <div class="stat frame" data-reveal data-spotlight><p class="stat__value gradient-text">6</p><p class="stat__label">реликвий в хранилище</p></div>
@@ -83,10 +90,10 @@
       </div>
     </section>
 
-    <section class="section" aria-labelledby="story-title">
+    <section class="section">
       <div class="container story">
         <div class="story__media" data-reveal>
-          <img class="story__img" src="images/figures/malenia-1.jpg" alt="Коллекционная статуя Малении, Клинка Микеллы, с ручной росписью" width="800" height="1000" loading="lazy">
+          <img class="story__img" src="images/figures/malenia-1.jpg" alt="Коллекционная статуя «Маления, Клинок Микеллы»" width="800" height="1000" loading="lazy">
         </div>
         <div data-reveal>
           <h2 class="story__title gradient-text" id="story-title">Зачем мы это делаем</h2>
@@ -101,7 +108,7 @@
       </div>
     </section>
 
-    <section class="section section--alt" aria-labelledby="process-title">
+    <section class="section section--alt">
       <div class="container">
         <div class="section__head section__head--center">
           <p class="section__kicker">Процесс</p>
@@ -132,7 +139,7 @@
       </div>
     </section>
 
-    <section class="section section--tight" aria-labelledby="cta-title">
+    <section class="section section--tight">
       <div class="container">
         <div class="cta frame" data-reveal>
           <h2 class="cta__title gradient-text" id="cta-title">Готовы найти свою реликвию?</h2>
@@ -150,7 +157,7 @@
     <div class="site-footer__grid container">
       <div class="site-footer__col">
         <a class="logo" href="index.html">
-          <span class="logo__mark" aria-hidden="true"><span class="logo__letters">TR</span></span>
+          <span class="logo__mark"><span class="logo__letters">TR</span></span>
           <span class="logo__text logo__text--visible">Tarnished Relics</span>
         </a>
         <p class="site-footer__text">Статуи Elden Ring музейного уровня: ручная роспись, нумерация и доставка в деревянных ящиках.</p>
@@ -169,7 +176,7 @@
         <h2 class="site-footer__title gradient-text">Контакты</h2>
         <ul class="site-footer__list">
           <li class="site-footer__item"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11a7 7 0 10-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><span>г. Москва, Реликвийный пер., д. 12</span></li>
-          <li class="site-footer__item"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z"/></svg><a class="site-footer__link" href="tel:+74950000000">+7 (495) 999-25-50</a></li>
+          <li class="site-footer__item"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z"/></svg><a class="site-footer__link" href="tel:+74950000000">+7 (495) 000-00-00</a></li>
           <li class="site-footer__item"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Пн–Пт 10:00–19:00 · Сб 11:00–16:00 · Вс — выходной</span></li>
           <li class="site-footer__item"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="1.5"/><path d="M3.5 6.5l8.5 6.5 8.5-6.5"/></svg><a class="site-footer__link" href="mailto:hello@tarnishedrelics.example">hello@tarnishedrelics.example</a></li>
           <li class="site-footer__item"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3L10 14"/><path d="M21 3l-7 18-4-7-7-4 18-7z"/></svg><a class="site-footer__link" href="https://t.me/tarnished_relics" target="_blank" rel="noopener noreferrer">Telegram: @tarnished_relics</a></li>
@@ -185,7 +192,7 @@
     </div>
   </footer>
 
-  <button class="back-to-top" type="button" data-back-to-top aria-label="Вернуться наверх" title="Вернуться наверх">
+  <button class="back-to-top" type="button" data-back-to-top aria-label="Вернуться наверх">
     <svg class="back-to-top__icon" viewBox="0 0 48 48" aria-hidden="true">
       <path d="M6 24C3 11 13 3 24 3s21 8 18 21" stroke-width="1.3" opacity="0.55"/>
       <path d="M12 22C11 14 17 8 24 8s13 6 12 14" stroke-width="1.1" opacity="0.4"/>
@@ -211,7 +218,17 @@
           <button class="pay-toggle__option pay-toggle__option--active" type="button" data-payment="full" aria-pressed="true">Полная оплата</button>
           <button class="pay-toggle__option" type="button" data-payment="deposit" aria-pressed="false">Депозит 25%</button>
         </div>
+        <form class="cart__promo" data-promo-form novalidate>
+          <label class="visually-hidden" for="promo-input">Промокод</label>
+          <input class="cart__promo-input" id="promo-input" type="text" name="code" placeholder="Промокод" autocomplete="off">
+          <button class="btn btn--outline btn--small" type="submit">Применить</button>
+        </form>
+        <p class="cart__promo-message" data-promo-message aria-live="polite"></p>
         <p class="cart__line"><span>Итого</span><span data-cart-total></span></p>
+        <p class="cart__line cart__line--promo" data-promo-line hidden>
+          <span>Промокод <span data-promo-code></span><button class="cart__promo-remove" type="button" data-promo-remove aria-label="Убрать промокод">×</button></span>
+          <span data-promo-saved></span>
+        </p>
         <p class="cart__line cart__line--due"><span>К оплате сейчас</span><span class="gradient-text" data-cart-due></span></p>
         <a class="btn btn--primary btn--block" href="cabinet.html#checkout">Оформить заказ</a>
       </div>

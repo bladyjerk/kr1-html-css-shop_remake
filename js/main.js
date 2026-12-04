@@ -182,10 +182,23 @@
       return 'реликвий';
     };
 
+    const search = field('q');
+    const favoritesOnly = field('fav');
+    const form = $('.filters', root);
+    if (new URLSearchParams(location.search).get('fav') === '1') favoritesOnly.checked = true;
+
     const apply = () => {
       const filters = { scale: field('scale').value, material: field('material').value, availability: field('availability').value };
       const dir = field('sort').value === 'desc' ? -1 : 1;
-      const visible = cards.filter((card) => Object.entries(filters).every(([key, value]) => value === 'all' || card.dataset[key] === value));
+      const query = search.value.trim().toLowerCase();
+      const favorites = favoritesOnly.checked ? (window.TRV?.getFavorites?.() ?? []) : null;
+
+      const visible = cards.filter((card) => {
+        const matchesFilters = Object.entries(filters).every(([key, value]) => value === 'all' || card.dataset[key] === value);
+        const matchesQuery = !query || card.dataset.search.includes(query);
+        const matchesFavorites = !favorites || favorites.includes(card.dataset.productId);
+        return matchesFilters && matchesQuery && matchesFavorites;
+      });
 
       cards.forEach((card) => { card.hidden = !visible.includes(card); });
       visible.sort((a, b) => (a.dataset.price - b.dataset.price) * dir).forEach((card) => grid.append(card));
@@ -193,7 +206,10 @@
       empty.hidden = visible.length > 0;
     };
 
-    $$('select', root).forEach((select) => select.addEventListener('change', apply));
+    form.addEventListener('submit', (e) => e.preventDefault());
+    search.addEventListener('input', apply);
+    $$('select, input[type="checkbox"]', root).forEach((control) => control.addEventListener('change', apply));
+    document.addEventListener('favorites:change', apply);
     apply();
   }
 
@@ -207,8 +223,7 @@
     thumbs.forEach((thumb) => thumb.addEventListener('click', () => {
       main.classList.remove('is-broken');
       main.src = thumb.dataset.src;
-      const thumbImg = thumb.querySelector('img');
-      if (thumbImg) main.alt = thumbImg.alt;
+      main.alt = $('img', thumb).alt;
       thumbs.forEach((t) => t.classList.toggle('gallery__thumb--active', t === thumb));
     }));
 
