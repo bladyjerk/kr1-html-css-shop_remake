@@ -1,6 +1,7 @@
 /* ==========================================================================
-   Tarnished Relics Vault — корзина, оформление заказа и кабинет
-   Данные хранятся в localStorage браузера (демо без сервера).
+   Tarnished Relics Vault — корзина на Go (WebAssembly, без сервера)
+   Логика корзины, скидок, остатков, промокодов и депозита работает в браузере
+   через скомпилированный Go-модуль js/cart.wasm.
    ========================================================================== */
 (() => {
   'use strict';
@@ -9,18 +10,10 @@
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
   const KEY = { cart: 'trv.cart', orders: 'trv.orders', user: 'trv.user', payment: 'trv.payment', promo: 'trv.promo' };
-  const DEPOSIT_RATE = window.TRV.DEPOSIT_RATE;
-  const STEP_MS = 120000; // демо: статус заказа меняется раз в 2 минуты
+  const STEP_MS = 120000;
   const STEPS = ['Заказ принят', 'Ручная роспись', 'Отправлен', 'Доставлен'];
-  const { formatPrice, calculateDiscount } = window.TRV; // функции из js/utils.js
+  const { formatPrice } = window.TRV;
   const money = { format: formatPrice };
-
-  /* Промокоды: объект-словарь { код: { процент скидки, минимальная сумма заказа } } */
-  const PROMO_CODES = {
-    RELIC10: { percent: 10, minTotal: 0 },
-    ELDEN5: { percent: 5, minTotal: 0 },
-    VAULT15: { percent: 15, minTotal: 150000 },
-  };
 
   const read = (key, fallback) => {
     try { const value = localStorage.getItem(key); return value ? JSON.parse(value) : fallback; } catch { return fallback; }
@@ -28,45 +21,98 @@
   const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* хранилище недоступно */ } };
   const esc = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-  let cart = read(KEY.cart, []);
-  let payment = read(KEY.payment, 'full');
+  let cartState = {
+    items: [],
+    count: 0,
+    payment: 'full',
+    promo: '',
+    promoPercent: 0,
+    promoActive: false,
+    promoMessage: '',
+    subtotal: 0,
+    saved: 0,
+    total: 0,
+    due: 0,
+  };
   let orders = read(KEY.orders, []);
   let user = read(KEY.user, null);
-  let promo = read(KEY.promo, null);
 
-  const totals = () => {
-    const subtotal = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
-    const rule = promo ? PROMO_CODES[promo] : undefined;
-    const promoActive = Boolean(rule) && subtotal > 0 && subtotal >= rule.minTotal;
-    const { saved, final } = promoActive ? calculateDiscount(subtotal, rule.percent) : { saved: 0, final: subtotal };
-    const due = payment === 'deposit' ? Math.round(final * DEPOSIT_RATE) : final;
-    return { subtotal, saved, total: final, due, promoActive };
-  };
+  /* Загрузка Go WebAssembly (без сервера) --------------------------------- */
+  function loadScript(src) {
+    return new Promise((resolve, reject) => {
+      if (typeof window.Go === 'function') { resolve(); return; }
+      const script = document.createElement('script');
+      script.src = src;
+      script.onload = resolve;
+      script.onerror = () => reject(new Error(`Не удалось загрузить ${src}`));
+      document.head.appendChild(script);
+    });
+  }
+
+  let goCartReady = null;
+  function getGoCart() {
+    if (goCartReady) return goCartReady;
+    goCartReady = (async () => {
+      await loadScript('js/wasm_exec.js');
+      const go = new window.Go();
+      const response = await fetch('js/cart.wasm');
+      if (!response.ok) throw new Error(`Ошибка загрузки js/cart.wasm (${response.status})`);
+      const wasm = WebAssembly.instantiateStreaming
+        ? await WebAssembly.instantiateStreaming(response, go.importObject).catch(async () => {
+            const bytes = await (await fetch('js/cart.wasm')).arrayBuffer();
+            return WebAssembly.instantiate(bytes, go.importObject);
+          })
+        : await WebAssembly.instantiate(await response.arrayBuffer(), go.importObject);
+
+      go.run(wasm.instance);
+
+      const savedItems = read(KEY.cart, []);
+      const savedPayment = read(KEY.payment, 'full');
+      const savedPromo = read(KEY.promo, '') || '';
+      const payload = JSON.stringify({
+        items: Array.isArray(savedItems) ? savedItems.map((i) => ({ id: i.id, qty: Number(i.qty) || 0 })) : [],
+        payment: savedPayment,
+        promo: savedPromo,
+      });
+      const res = JSON.parse(window.TRVGoCart.hydrate(payload));
+      applyState(res.state, false);
+      return window.TRVGoCart;
+    })();
+    return goCartReady;
+  }
+
+  function callGo(api, method, ...args) {
+    const res = JSON.parse(api[method](...args));
+    if (res.state) applyState(res.state, true);
+    if (!res.ok) throw new Error(res.error || 'Ошибка корзины.');
+    return res.state;
+  }
 
   /* Корзина --------------------------------------------------------------- */
   const dialog = $('[data-cart]');
 
   function renderPaymentToggles() {
     $$('[data-payment]').forEach((button) => {
-      const active = button.dataset.payment === payment;
+      const active = button.dataset.payment === cartState.payment;
       button.classList.toggle('pay-toggle__option--active', active);
       button.setAttribute('aria-pressed', String(active));
     });
   }
 
   function renderCart() {
-    const count = cart.reduce((sum, item) => sum + item.qty, 0);
+    const items = cartState.items || [];
+    const count = cartState.count || 0;
     $$('[data-cart-count]').forEach((badge) => { badge.textContent = count; badge.hidden = count === 0; });
     renderPaymentToggles();
     if (!dialog) return;
 
     const list = $('[data-cart-list]', dialog);
-    $('[data-cart-empty]', dialog).hidden = cart.length > 0;
-    $('[data-cart-footer]', dialog).hidden = cart.length === 0;
+    $('[data-cart-empty]', dialog).hidden = items.length > 0;
+    $('[data-cart-footer]', dialog).hidden = items.length === 0;
 
-    list.innerHTML = cart.map((item) => `
+    list.innerHTML = items.map((item) => `
       <li class="cart__item">
-        <div class="cart__thumb"><img class="cart__img" src="${esc(item.image)}" alt="${esc(((window.TRV.PRODUCTS || []).find((p) => p.id === item.id) || {}).alt || item.name)}" width="80" height="96"></div>
+        <div class="cart__thumb"><img class="cart__img" src="${esc(item.image)}" alt="${esc(item.alt || item.name)}" width="80" height="96"></div>
         <div class="cart__info">
           <div class="cart__row">
             <span class="cart__name">${esc(item.name)}</span>
@@ -85,94 +131,108 @@
       </li>`).join('');
 
     list.querySelectorAll('img').forEach((img) => img.addEventListener('error', () => img.classList.add('is-broken')));
-    const { subtotal, saved, due, promoActive } = totals();
-    $('[data-cart-total]', dialog).textContent = money.format(subtotal);
-    $('[data-cart-due]', dialog).textContent = money.format(due);
+    $('[data-cart-total]', dialog).textContent = money.format(cartState.subtotal);
+    $('[data-cart-due]', dialog).textContent = money.format(cartState.due);
 
     const promoLine = $('[data-promo-line]', dialog);
-    promoLine.hidden = !promoActive;
-    $('[data-promo-code]', dialog).textContent = promo || '';
-    $('[data-promo-saved]', dialog).textContent = `−${money.format(saved)}`;
-    if (promo && !promoActive) {
-      $('[data-promo-message]', dialog).textContent = `Промокод ${promo} не действует: сумма заказа меньше ${money.format(PROMO_CODES[promo].minTotal)}.`;
+    promoLine.hidden = !cartState.promoActive;
+    $('[data-promo-code]', dialog).textContent = cartState.promo || '';
+    $('[data-promo-saved]', dialog).textContent = `−${money.format(cartState.saved)}`;
+
+    const message = $('[data-promo-message]', dialog);
+    if (cartState.promoMessage) {
+      message.textContent = cartState.promoMessage;
+    } else if (!cartState.promo) {
+      message.textContent = '';
     }
   }
 
-  function persistCart() {
-    write(KEY.cart, cart);
+  function applyState(nextState, persist) {
+    cartState = nextState;
+    if (persist) {
+      write(KEY.cart, cartState.items || []);
+      write(KEY.payment, cartState.payment || 'full');
+      write(KEY.promo, cartState.promo || null);
+    }
     renderCart();
     if (document.body.dataset.page === 'cabinet') renderCheckout();
-  }
-
-  const setQty = (id, qty) => {
-    cart = qty <= 0 ? cart.filter((item) => item.id !== id) : cart.map((item) => (item.id === id ? { ...item, qty } : item));
-    persistCart();
-  };
-
-  function addToCart(data) {
-    const existing = cart.find((item) => item.id === data.id);
-    if (existing) existing.qty += 1;
-    else cart.push({ id: data.id, name: data.name, price: Number(data.price), image: data.image, scale: data.scale, material: data.material, qty: 1 });
-    persistCart();
-    openCart();
   }
 
   function openCart() { if (dialog && !dialog.open) dialog.showModal(); }
   function closeCart() { if (dialog && dialog.open) dialog.close(); }
 
-  document.addEventListener('click', (e) => {
+  async function setQty(id, qty) {
+    try {
+      const api = await getGoCart();
+      callGo(api, qty <= 0 ? 'removeItem' : 'setQty', id, qty);
+    } catch (err) {
+      const message = dialog && $('[data-promo-message]', dialog);
+      if (message) message.textContent = err.message;
+    }
+  }
+
+  async function addToCart(data) {
+    try {
+      const api = await getGoCart();
+      callGo(api, 'addItem', data.id, 1);
+      openCart();
+    } catch (err) {
+      const message = dialog && $('[data-promo-message]', dialog);
+      if (message) message.textContent = err.message;
+      openCart();
+    }
+  }
+
+  document.addEventListener('click', async (e) => {
     const add = e.target.closest('[data-add-to-cart]');
-    if (add) { addToCart(add.dataset); return; }
+    if (add) { await addToCart(add.dataset); return; }
     if (e.target.closest('[data-cart-open]')) { openCart(); return; }
     if (e.target.closest('[data-cart-close]') || e.target === dialog) { closeCart(); return; }
 
     const inc = e.target.closest('[data-cart-inc]');
     const dec = e.target.closest('[data-cart-dec]');
     const remove = e.target.closest('[data-cart-remove]');
-    if (inc) setQty(inc.dataset.cartInc, (cart.find((i) => i.id === inc.dataset.cartInc)?.qty || 0) + 1);
-    if (dec) setQty(dec.dataset.cartDec, (cart.find((i) => i.id === dec.dataset.cartDec)?.qty || 0) - 1);
-    if (remove) setQty(remove.dataset.cartRemove, 0);
+    if (inc) {
+      const current = (cartState.items || []).find((i) => i.id === inc.dataset.cartInc)?.qty || 0;
+      await setQty(inc.dataset.cartInc, current + 1);
+      return;
+    }
+    if (dec) {
+      const current = (cartState.items || []).find((i) => i.id === dec.dataset.cartDec)?.qty || 0;
+      await setQty(dec.dataset.cartDec, current - 1);
+      return;
+    }
+    if (remove) {
+      await setQty(remove.dataset.cartRemove, 0);
+      return;
+    }
 
     if (e.target.closest('[data-promo-remove]')) {
-      promo = null;
-      write(KEY.promo, promo);
-      $('[data-promo-message]', dialog).textContent = '';
-      persistCart();
+      const api = await getGoCart();
+      callGo(api, 'removePromo');
       return;
     }
 
     const pay = e.target.closest('[data-payment]');
     if (pay) {
-      payment = pay.dataset.payment;
-      write(KEY.payment, payment);
-      renderCart();
-      if (document.body.dataset.page === 'cabinet') renderCheckout();
+      const api = await getGoCart();
+      callGo(api, 'setPayment', pay.dataset.payment);
     }
   });
 
-  document.addEventListener('submit', (e) => {
+  document.addEventListener('submit', async (e) => {
     const form = e.target.closest('[data-promo-form]');
     if (!form) return;
     e.preventDefault();
 
-    const code = form.elements.code.value.trim().toUpperCase();
-    const rule = PROMO_CODES[code];
+    const code = form.elements.code.value.trim();
     const message = $('[data-promo-message]', dialog);
-    const { subtotal } = totals();
-
-    if (!code) {
-      message.textContent = 'Введите промокод.';
-    } else if (!rule) {
-      message.textContent = 'Такого промокода нет.';
-    } else if (subtotal < rule.minTotal) {
-      message.textContent = `Промокод ${code} действует для заказа от ${money.format(rule.minTotal)}.`;
-    } else {
-      promo = code;
-      write(KEY.promo, promo);
+    try {
+      const api = await getGoCart();
+      callGo(api, 'applyPromo', code);
       form.reset();
-      message.textContent = `Промокод применён: скидка ${rule.percent}%.`;
-      console.log(`Промокод ${code}: скидка ${rule.percent}% от ${money.format(subtotal)} = −${money.format(calculateDiscount(subtotal, rule.percent).saved)}`);
-      persistCart();
+    } catch (err) {
+      message.textContent = err.message;
     }
   });
 
@@ -209,16 +269,16 @@
   function renderCheckout() {
     const section = $('[data-checkout]');
     if (!section) return;
-    const filled = cart.length > 0;
+    const items = cartState.items || [];
+    const filled = items.length > 0;
     $('[data-checkout-form]', section).hidden = !filled;
     $('[data-checkout-empty]', section).hidden = filled;
     if (!filled) return;
-    const { subtotal, saved, due, promoActive } = totals();
     $('[data-checkout-summary]', section).innerHTML = `
-      ${cart.map((i) => `<p class="cabinet__summary-line"><span>${esc(i.name)} × ${i.qty}</span><span>${money.format(i.price * i.qty)}</span></p>`).join('')}
-      <p class="cabinet__summary-line"><span>Итого</span><span>${money.format(subtotal)}</span></p>
-      ${promoActive ? `<p class="cabinet__summary-line"><span>Промокод ${esc(promo)}</span><span>−${money.format(saved)}</span></p>` : ''}
-      <p class="cabinet__summary-line cabinet__summary-line--due"><span>К оплате сейчас${payment === 'deposit' ? ' (депозит 25%)' : ''}</span><span>${money.format(due)}</span></p>`;
+      ${items.map((i) => `<p class="cabinet__summary-line"><span>${esc(i.name)} × ${i.qty}</span><span>${money.format(i.price * i.qty)}</span></p>`).join('')}
+      <p class="cabinet__summary-line"><span>Итого</span><span>${money.format(cartState.subtotal)}</span></p>
+      ${cartState.promoActive ? `<p class="cabinet__summary-line"><span>Промокод ${esc(cartState.promo)}</span><span>−${money.format(cartState.saved)}</span></p>` : ''}
+      <p class="cabinet__summary-line cabinet__summary-line--due"><span>К оплате сейчас${cartState.payment === 'deposit' ? ' (депозит 25%)' : ''}</span><span>${money.format(cartState.due)}</span></p>`;
   }
 
   function renderOrders() {
@@ -234,7 +294,6 @@
     renderOrders();
     setInterval(renderOrders, 30000);
 
-    /* Вход и выход */
     const login = $('[data-login-form]');
     login?.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -253,10 +312,9 @@
     });
     $('[data-logout]')?.addEventListener('click', () => { user = null; write(KEY.user, user); renderUser(); });
 
-    /* Оформление заказа */
     const form = $('[data-checkout-form]');
     const required = ['name', 'email', 'phone', 'city', 'address'];
-    form?.addEventListener('submit', (e) => {
+    form?.addEventListener('submit', async (e) => {
       e.preventDefault();
       let valid = true;
       required.forEach((name) => {
@@ -267,24 +325,27 @@
         $(`[data-error-for="${name}"]`, form).textContent = error;
         if (error) valid = false;
       });
-      if (!valid || !cart.length) return;
+      const items = cartState.items || [];
+      if (!valid || !items.length) return;
 
-      const { total, due, promoActive } = totals();
       const order = {
         id: `TRV-${Math.floor(100000 + Math.random() * 900000)}`,
         createdAt: Date.now(),
-        items: cart.map(({ name, qty }) => ({ name, qty })),
-        total, due, payment, promo: promoActive ? promo : null,
+        items: items.map(({ name, qty }) => ({ name, qty })),
+        total: cartState.total,
+        due: cartState.due,
+        payment: cartState.payment,
+        promo: cartState.promoActive ? cartState.promo : null,
         customer: Object.fromEntries(new FormData(form).entries()),
       };
       orders = [order, ...orders];
       write(KEY.orders, orders);
       if (!user) { user = form.elements.email.value.trim().toLowerCase(); write(KEY.user, user); }
-      cart = [];
-      promo = null;
-      write(KEY.promo, promo);
+
+      const api = await getGoCart();
+      callGo(api, 'clear');
+
       form.reset();
-      persistCart();
       renderUser();
       renderOrders();
       const success = $('[data-order-success]');
@@ -293,7 +354,6 @@
       success.scrollIntoView({ behavior: 'smooth', block: 'center' });
     });
 
-    /* Отслеживание заказа */
     const track = $('[data-track-form]');
     track?.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -304,6 +364,6 @@
     });
   }
 
-  renderCart();
+  getGoCart().catch((err) => console.error('Ошибка инициализации Go WASM корзины:', err));
   if (document.body.dataset.page === 'cabinet') initCabinet();
 })();
