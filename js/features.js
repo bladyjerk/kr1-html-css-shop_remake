@@ -116,7 +116,7 @@
     const image = document.createElement('img');
     image.className = 'mini-card__img';
     image.src = product.image;
-    image.alt = '';
+    image.alt = product.alt || product.name;
     image.width = 96;
     image.height = 120;
     image.loading = 'lazy';

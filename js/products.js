@@ -15,6 +15,7 @@ window.TRV.PRODUCTS = [
     "material": "resin",
     "height": 68,
     "image": "images/figures/malenia-1.jpg",
+    "alt": "Расписанная вручную статуя непобеждённой валькирии, восстающей среди алой эонии. Протез и катана выполнены с металлическим покрытием, основание — корни с грибами и руины",
     "url": "product-malenia.html"
   },
   {
@@ -31,6 +32,7 @@ window.TRV.PRODUCTS = [
     "material": "polystone",
     "height": 82,
     "image": "images/figures/radahn-1.jpg",
+    "alt": "Расписанная вручную статуя Генерала Радана в прыжке: огненно-рыжая грива, тяжёлые доспехи с золотой отделкой и парные изогнутые мечи над полем битвы",
     "url": "product-radahn.html"
   },
   {
@@ -47,6 +49,7 @@ window.TRV.PRODUCTS = [
     "material": "bronze",
     "height": 72,
     "image": "images/figures/godfrey-1.jpg",
+    "alt": "Расписанная вручную статуя Годфри, первого Лорда Элден, в масштабе 1:4: воин в доспехах верхом на рычащем белогривом льве Серош, под ногами — голова дракона",
     "url": "product-godfrey.html"
   },
   {
@@ -63,6 +66,7 @@ window.TRV.PRODUCTS = [
     "material": "resin",
     "height": 38,
     "image": "images/figures/mohg-1.jpg",
+    "alt": "Расписанная вручную статуя Мога, Повелителя крови: рогатый демон с чёрными крыльями держит трезубец, у основания пылают алые языки кровавого пламени",
     "url": "product-mohg.html"
   },
   {
@@ -79,6 +83,7 @@ window.TRV.PRODUCTS = [
     "material": "polystone",
     "height": 76,
     "image": "images/figures/maliketh-1.jpg",
+    "alt": "Расписанная вручную статуя Малекита, Чёрного Клинка: волк-воитель с белой развевающейся гривой в чёрных доспехах с золотом, в руке тяжёлый золотой молот",
     "url": "product-maliketh.html"
   },
   {
@@ -95,6 +100,7 @@ window.TRV.PRODUCTS = [
     "material": "resin",
     "height": 46,
     "image": "images/figures/messmer-1.jpg",
+    "alt": "Расписанная вручную статуя Мессмера Колосажателя: воин в шлеме с шипами сидит на тёмном троне в алом плаще, рядом копьё, на фоне горящий город",
     "url": "product-messmer.html"
   }
 ];

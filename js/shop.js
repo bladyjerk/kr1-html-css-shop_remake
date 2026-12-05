@@ -66,7 +66,7 @@
 
     list.innerHTML = cart.map((item) => `
       <li class="cart__item">
-        <div class="cart__thumb"><img class="cart__img" src="${esc(item.image)}" alt="" width="80" height="96"></div>
+        <div class="cart__thumb"><img class="cart__img" src="${esc(item.image)}" alt="${esc(((window.TRV.PRODUCTS || []).find((p) => p.id === item.id) || {}).alt || item.name)}" width="80" height="96"></div>
         <div class="cart__info">
           <div class="cart__row">
             <span class="cart__name">${esc(item.name)}</span>
