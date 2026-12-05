@@ -797,7 +797,7 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
   .site-footer__text { max-width: none; margin-top: 0.75rem; font-size: 0.85rem; }
   .site-footer__title { font-size: 1rem; }
   .site-footer__list { gap: 0.45rem; margin-top: 0.75rem; font-size: 0.8rem; }
-  .site-footer__bottom-inner { font-size: 0.75rem; }
+  .site-footer__bottom-inner { font-size: 0.75rem; align-items: stretch; text-align: left; }
 
   .section { padding-block: 3.25rem; }
   .stats-grid.grid--4 { grid-template-columns: repeat(2, 1fr); }
