@@ -789,7 +789,7 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
   }
   .site-footer__grid > .site-footer__col:first-child { grid-column: 1 / -1; }
   .site-footer__grid > .site-footer__col:nth-child(3) { text-align: right; }
-  .site-footer__grid > .site-footer__col:nth-child(3) .site-footer__item { justify-content: flex-end; }
+  .site-footer__grid > .site-footer__col:nth-child(3) .site-footer__item { flex-direction: row-reverse; }
   .site-footer__col { min-width: 0; }
   .site-footer__item { min-width: 0; overflow-wrap: anywhere; }
   .site-footer__item .icon { flex: none; }
