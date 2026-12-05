@@ -782,6 +782,23 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
   .cart__promo .btn { flex-shrink: 0; padding: 0.55rem 0.65rem; font-size: 0.65rem; letter-spacing: 0.08em; }
   .cart__footer .btn--block { padding: 0.85rem 1rem; font-size: 0.75rem; letter-spacing: 0.14em; }
 
+  .site-footer__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.75rem 0.75rem;
+    padding-block: 2.5rem;
+  }
+  .site-footer__grid > .site-footer__col:first-child { grid-column: 1 / -1; }
+  .site-footer__grid > .site-footer__col:nth-child(3) { text-align: right; }
+  .site-footer__grid > .site-footer__col:nth-child(3) .site-footer__item { justify-content: flex-end; }
+  .site-footer__col { min-width: 0; }
+  .site-footer__item { min-width: 0; overflow-wrap: anywhere; }
+  .site-footer__item .icon { flex: none; }
+  .site-footer__item > span, .site-footer__item > a { min-width: 0; }
+  .site-footer__text { max-width: none; margin-top: 0.75rem; font-size: 0.85rem; }
+  .site-footer__title { font-size: 1rem; }
+  .site-footer__list { gap: 0.45rem; margin-top: 0.75rem; font-size: 0.8rem; }
+  .site-footer__bottom-inner { font-size: 0.75rem; }
+
   .section { padding-block: 3.25rem; }
   .stats-grid.grid--4 { grid-template-columns: repeat(2, 1fr); }
   .compare__chart { gap: 1rem; }
