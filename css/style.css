@@ -323,7 +323,7 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
   line-height: 1;
 }
 .site-footer__bottom { border-top: 1px solid color-mix(in oklab, var(--color-border) 70%, transparent); }
-.site-footer__bottom-inner { display: flex; flex-direction: column; gap: 0.4rem; padding-block: 1.25rem; font-size: 0.9rem; color: var(--color-muted); }
+.site-footer__bottom-inner { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 0.4rem; padding-block: 1.25rem; font-size: 0.9rem; color: var(--color-muted); }
 
 /* 5. Страницы ------------------------------------------------------------- */
 .hero {
@@ -721,7 +721,7 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
 @media (min-width: 768px) {
   .container { width: min(100% - 4rem, var(--container)); }
   .site-footer__grid { grid-template-columns: 1fr 1fr; }
-  .site-footer__bottom-inner { flex-direction: row; align-items: center; justify-content: space-between; }
+  .site-footer__bottom-inner { flex-direction: row; align-items: center; justify-content: center; gap: 1.5rem; }
   .promo { grid-template-columns: 0.8fr 1.2fr; padding: 3.5rem; }
 }
 
